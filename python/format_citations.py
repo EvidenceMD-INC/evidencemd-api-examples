@@ -12,7 +12,7 @@ import json
 import re
 import sys
 
-CITATION = re.compile(r"\s?\[(\d+)\]\((https?://[^)]+)\)")
+CITATION = re.compile(r"\s?\[(\d+)\]\((https?://(?:[^\s()]|\([^\s()]*\))+)\)")
 
 # Illustrative sample in EvidenceMD's citation format. Not a real API response.
 DEMO_ANSWER = (
@@ -63,7 +63,7 @@ if __name__ == "__main__":
         print(f"  {sentence}")
     print("\nReferences")
     if not result["evidence_backed"]:
-        print("  none: no supporting evidence was retrieved for this answer")
+        print("  none: treat this answer as not evidence-backed")
     for item in result["citations"]:
         print(f"  [{item['n']}] {item['url']}")
     print("\nJSON")

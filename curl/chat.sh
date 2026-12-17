@@ -6,7 +6,7 @@ set -euo pipefail
 curl -sS https://evidencemd.ai/api/v1/chat/completions \
   -H "x-api-key: ${EVIDENCEMD_API_KEY}" \
   -H "Content-Type: application/json" \
-  --max-time 180 \
+  --max-time 240 \
   -d '{
     "model": "evidencemd-pro",
     "stream": false,

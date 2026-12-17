@@ -6,7 +6,7 @@
 
 ```
 Base URL   https://evidencemd.ai/api/v1
-Endpoints  POST /chat/completions    GET /models
+Endpoints  POST /chat/completions    GET /models    GET /health
 Auth       x-api-key: <key>   or   Authorization: Bearer <key>
 Models     evidencemd-fast · evidencemd-pro · evidencemd-deep
 ```
@@ -18,15 +18,14 @@ Models     evidencemd-fast · evidencemd-pro · evidencemd-deep
 - **Clinical reasoning, not only search.** Most medical AI retrieves sources and summarizes them. EvidenceMD retrieves evidence for each request, then reasons through the clinical question step by step, ready for differentials, workups and treatment decisions.
 - **A citation for every claim.** Answers carry inline, numbered citations to peer-reviewed literature and clinical guidelines that your users can open and check.
 - **Fast when you need it.** `evidencemd-fast` returns quick cited answers; `evidencemd-pro` searches deeper; `evidencemd-deep` handles multi-step reasoning on complex cases.
-- **Visible reasoning.** Set `include_thinking` to stream the model's clinical reasoning before the answer, for "show your work" interfaces.
 - **Drop-in OpenAI compatibility.** Use the official OpenAI SDKs and change one line, the base URL.
-- **30 response languages** from the same endpoint, for clinician and patient-facing features.
+- **31 response language options** from the same endpoint, for clinician and patient-facing features.
 - **Flat per-request pricing.** $0.20 per request for fast and pro, $0.25 for deep, with retrieval and citations included.
-- **Built for healthcare data.** A BAA is signed at onboarding, before patient data flows. EvidenceMD states zero retention of prompts and responses and no training on customer data.
+- **Built for healthcare data.** EvidenceMD is HIPAA compliant and SOC 2 Type II certified, with zero retention of prompts and responses and no training on customer data. For patient data, a BAA is signed during Enterprise onboarding.
 
 ## Quickstart
 
-1. Create a developer account at **[evidencemd.ai/developers/sign-up](https://evidencemd.ai/developers/sign-up)**. Starter credits are added when you verify your email.
+1. Create a developer account at **[evidencemd.ai/developers/sign-up](https://evidencemd.ai/developers/sign-up)**. Once you verify your email you get 10 free credits, enough for two requests.
 2. Set your key and run an example:
 
 ```bash
@@ -47,7 +46,7 @@ bash curl/chat.sh
 import os
 from openai import OpenAI
 
-client = OpenAI(api_key=os.environ["EVIDENCEMD_API_KEY"], base_url="https://evidencemd.ai/api/v1", timeout=180)
+client = OpenAI(api_key=os.environ["EVIDENCEMD_API_KEY"], base_url="https://evidencemd.ai/api/v1", timeout=240)
 
 response = client.chat.completions.create(
     model="evidencemd-fast",
@@ -84,10 +83,12 @@ JSON
 The pattern that matches every citation:
 
 ```regex
-\[(\d+)\]\((https?://[^)]+)\)
+\[(\d+)\]\((https?://(?:[^\s()]|\([^\s()]*\))+)\)
 ```
 
-An answer with no citations is one for which no supporting evidence was retrieved. Show it as not evidence-backed rather than with the same confidence as a cited answer.
+It also handles links that contain brackets, as some journal DOIs do. The links in the answer are the only source data: there is no separate `sources` array.
+
+Treat an answer with no citations as not evidence-backed, and show it differently from a cited answer.
 
 ## Examples
 
@@ -95,7 +96,6 @@ An answer with no citations is one for which no supporting evidence was retrieve
 |---|---|---|---|
 | Single cited answer | [quickstart.py](python/quickstart.py) | [quickstart.mjs](javascript/quickstart.mjs) | [chat.sh](curl/chat.sh) |
 | Streaming | [streaming.py](python/streaming.py) | [streaming.mjs](javascript/streaming.mjs) | [stream.sh](curl/stream.sh) |
-| Visible clinical reasoning | [reasoning.py](python/reasoning.py) | [reasoning.mjs](javascript/reasoning.mjs) | |
 | Citations to footnotes, references and JSON | [format_citations.py](python/format_citations.py) | | |
 | Extracting citations from a live answer | [citations.py](python/citations.py) | | |
 | Specialty and response language | [specialty_language.py](python/specialty_language.py) | | |
@@ -104,36 +104,37 @@ An answer with no citations is one for which no supporting evidence was retrieve
 
 ## Models
 
-| Model | Best for | Price per request |
-|---|---|---|
-| `evidencemd-fast` | Fast, cited answers to clinical questions | $0.20 (4 credits) |
-| `evidencemd-pro` | Deeper evidence search on complex questions | $0.20 (4 credits) |
-| `evidencemd-deep` | Multi-step clinical reasoning on complex cases | $0.25 (5 credits) |
+| Model | Best for | Price per request | Median time to a complete answer |
+|---|---|---|---|
+| `evidencemd-fast` | Quick, cited answers to clinical questions | $0.20 (4 credits) | 12 seconds |
+| `evidencemd-pro` | Detailed answers that draw on more sources | $0.20 (4 credits) | 18 seconds |
+| `evidencemd-deep` | Step-by-step reasoning on complex cases | $0.25 (5 credits) | 43 seconds |
+
+Times are medians for production requests from November 17 to December 17, 2026. With streaming, text starts to appear sooner.
 
 See [evidencemd.ai/developers](https://evidencemd.ai/developers) for current pricing.
 
 ## Request parameters
 
-Standard OpenAI chat parameters (`model`, `messages`, `stream`, `temperature`, `max_tokens`, `stream_options`, `response_format`) work as usual. EvidenceMD adds three optional fields; with the OpenAI SDKs, pass them in `extra_body` (Python) or directly in the request object (JavaScript):
+`model`, `messages`, `stream`, `stream_options` and `response_format` (`json_object`) work as they do with OpenAI. `temperature` and `max_tokens` are accepted but do not change the answer; ask for a length or format in a `system` message instead. Function calling and image input are not part of this endpoint. EvidenceMD adds two optional fields; with the OpenAI SDKs, pass them in `extra_body` (Python) or directly in the request object (JavaScript):
 
 | Field | Type | What it does |
 |---|---|---|
 | `specialty` | string | Clinical context, such as `"Cardiology"`, `"Pediatrics"` or `"Biomedical Research"` |
-| `language` | string | Response language, such as `"Spanish"`, `"French"`, `"German"` or `"Portuguese"`. 30 languages; default English |
-| `include_thinking` | boolean | Streams the clinical reasoning inside `<thinking>…</thinking>` before the answer. English only |
+| `language` | string | Response language, such as `"Spanish"`, `"French"`, `"German"` or `"Portuguese"`. 31 options, including regional Spanish and Portuguese |
 
-Set `stream` explicitly to `true` or `false`. Allow a 180-second client timeout for `evidencemd-deep`.
+The reasoning is part of the answer, so there is no setting to turn it on. Set a 240-second client timeout: most answers arrive much sooner, but a request is still charged if your client disconnects before the answer is complete.
 
 ## EvidenceMD API compared with general LLM APIs
 
 | | EvidenceMD API | General LLM APIs |
 |---|---|---|
-| Evidence | Retrieves peer-reviewed papers and clinical guidelines for each request | Answers from training data unless you build retrieval |
-| Citations | Inline, numbered citation on every claim | None by default |
-| Clinical reasoning | Step-by-step reasoning on the clinical question; optional visible reasoning stream | General-purpose reasoning |
+| Evidence | Searches peer-reviewed papers and clinical guidelines for each request | Answers from training data unless you turn on a search tool |
+| Citations | Inline, numbered citation on every claim | With a search tool you set up |
+| Clinical reasoning | Step-by-step reasoning on the clinical question | General-purpose reasoning |
 | Integration | OpenAI-compatible; change the base URL | Native SDKs |
 | Pricing | Flat per request, retrieval included | Per token, plus your retrieval costs |
-| Patient data | BAA signed at onboarding | Varies by provider and plan |
+| Patient data | BAA signed during Enterprise onboarding | Varies by provider and plan |
 
 ## What developers build with it
 
@@ -148,10 +149,13 @@ Set `stream` explicitly to `true` or `false`. Allow a 180-second client timeout 
 
 | Status | Meaning |
 |---|---|
-| `400` | Invalid request, unsupported model, missing messages or invalid parameters |
-| `401` | Missing or invalid API key |
-| `402` | Insufficient credits |
-| `429` | Rate limit exceeded; retry with backoff |
+| `400` | Unsupported model or language, missing messages or an invalid parameter. Fix the request |
+| `401` | Missing, invalid, revoked or expired API key |
+| `402` | Not enough credits |
+| `429` | More than 60 requests in a minute for this key. Wait for the seconds given in `Retry-After` |
+| `500`, `503`, `504` | Server error, model unavailable or timeout. Retry after a short wait |
+
+A request that fails on our side without returning an answer is not charged.
 
 ## FAQ
 
@@ -169,19 +173,19 @@ Yes. Point the OpenAI Python or JavaScript SDK at `https://evidencemd.ai/api/v1`
 
 ### How fast is it?
 
-Use `evidencemd-fast` for quick cited answers. `evidencemd-pro` searches deeper, and `evidencemd-deep` takes longer for multi-step reasoning on complex cases. All three support streaming, so text appears as it is generated.
+The median time to a complete answer is about 12 seconds for `evidencemd-fast`, 18 seconds for `evidencemd-pro` and 43 seconds for `evidencemd-deep`. All three support streaming, so text appears as it is generated.
 
 ### How much does the EvidenceMD API cost?
 
-$0.20 per request for `evidencemd-fast` and `evidencemd-pro`, and $0.25 for `evidencemd-deep`, with evidence retrieval and citations included and no monthly minimum. Starter credits are added when you verify your email.
+$0.20 per request for `evidencemd-fast` and `evidencemd-pro`, and $0.25 for `evidencemd-deep`, with evidence retrieval and citations included and no subscription. New accounts get 10 free credits, enough for two requests. After that, the smallest credit purchase is $10.
 
 ### Is the EvidenceMD API HIPAA compliant?
 
-EvidenceMD signs a business associate agreement (BAA) at onboarding, before any patient data flows, and states zero retention of prompts and responses and no training on customer data. SOC 2 Type II is in progress. Use de-identified data until a BAA covers your use.
+Yes. EvidenceMD is HIPAA compliant and SOC 2 Type II certified, with zero retention of prompts and responses and no training on customer data. A business associate agreement (BAA) is signed during Enterprise onboarding, before any patient data is sent. Use de-identified data until a BAA covers your use.
 
 ### Is there an OpenEvidence API alternative?
 
-The EvidenceMD API is a self-serve, publicly documented medical AI API: sign up, get a key and start sending requests, with evidence-based answers and citations. As of October 2026 we could find no self-serve public developer API from OpenEvidence.
+The EvidenceMD API is a self-serve, publicly documented medical AI API: sign up, get a key and start sending requests, with evidence-based answers and citations. As of December 2026, OpenEvidence offers API access by contacting the company, with no self-serve sign-up or published prices.
 
 ### Can I use EvidenceMD in Claude, Cursor or Codex?
 
@@ -189,7 +193,7 @@ Yes, through the EvidenceMD MCP server. See [EvidenceMD-INC/evidencemd-mcp](http
 
 ### Which languages does it support?
 
-30 response languages, including Spanish, French, German and Portuguese, set with the `language` field. Visible reasoning (`include_thinking`) is English only.
+31 options, including English, Spanish, French, German, Portuguese, Arabic, Hindi, Japanese and Chinese, set with the `language` field.
 
 ## Links
 

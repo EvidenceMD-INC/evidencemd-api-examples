@@ -2,15 +2,14 @@
 
 EvidenceMD writes each citation as an inline markdown link in the answer
 text, for example [1](https://pubmed.ncbi.nlm.nih.gov/...). An answer with
-no inline links had no supporting evidence retrieved and should not be
-treated as evidence-backed.
+no inline links should not be treated as evidence-backed.
 """
 
 import re
 
 from client import get_client
 
-CITATION = re.compile(r"\[(\d+)\]\((https?://[^)]+)\)")
+CITATION = re.compile(r"\[(\d+)\]\((https?://(?:[^\s()]|\([^\s()]*\))+)\)")
 
 client = get_client()
 

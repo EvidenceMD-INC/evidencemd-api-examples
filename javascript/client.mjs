@@ -1,6 +1,6 @@
 // Shared EvidenceMD client for the examples. The API is OpenAI-compatible,
-// so the official OpenAI SDK works with a different base URL. Deep reasoning
-// can take over a minute, so the timeout is raised to 180 seconds.
+// so the official OpenAI SDK works with a different base URL. Complex
+// questions can take over a minute, so the timeout is raised to 240 seconds.
 import OpenAI from "openai";
 
 if (!process.env.EVIDENCEMD_API_KEY) {
@@ -11,5 +11,5 @@ if (!process.env.EVIDENCEMD_API_KEY) {
 export const client = new OpenAI({
   apiKey: process.env.EVIDENCEMD_API_KEY,
   baseURL: "https://evidencemd.ai/api/v1",
-  timeout: 180_000,
+  timeout: 240_000,
 });
